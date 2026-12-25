@@ -1,4 +1,4 @@
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /app
 RUN chown node:node /app
 USER node
@@ -27,7 +27,7 @@ RUN npm prune --omit=dev \
     node_modules/luxon/build/amd node_modules/luxon/build/global \
     node_modules/luxon/src
 
-FROM node:20-alpine AS runtime
+FROM node:24-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0

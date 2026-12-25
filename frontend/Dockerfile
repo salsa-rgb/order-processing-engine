@@ -1,5 +1,5 @@
 # 1. untuk build aplikasi frontend pakai Node
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /app
 
 # copy package dulu supaya npm ci bisa di cache
