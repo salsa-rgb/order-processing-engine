@@ -1,4 +1,5 @@
-name: CI Quality Pipeline (Lab 3 & Lab 4)
+
+name: CI Quality Pipeline (Individual OPE)
 
 # Jalankan CI saat ada push atau pull request ke main
 on:
@@ -65,20 +66,6 @@ jobs:
             console.log('[QUALITY GATE PASSED] Cakupan kode memenuhi standar minimal (>= 70.0%).');
           "
 
-      # Perbarui coverage.json di Gist setelah pemeriksaan backend di main berhasil
-      - name: Update Coverage Badge
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && success()
-        uses: schneegans/dynamic-badges-action@v1.7.0
-        with:
-          auth: ${{ secrets.GIST_SECRET }}
-          gistID: c417a22bd35409b7bdfa52c5c622c80b
-          filename: coverage.json
-          label: Code Coverage
-          message: "${{ steps.coverage-gate.outputs.coverage_pct }}%"
-          minColorRange: 70
-          maxColorRange: 90
-          valColorRange: ${{ steps.coverage-gate.outputs.coverage_pct }}
-
   # ==========================================================
   # JOB 2: FRONTEND LINTING, VITEST API TEST, & BUILD
   # ==========================================================
@@ -134,6 +121,9 @@ jobs:
       - name: Build Frontend for Production
         run: npm run build
 
+  # ==========================================================
+  # JOB 3: BUILD AND PUSH CONTAINER IMAGES
+  # ==========================================================
   build-and-push-registry:
     name: Build and push container images
     needs: [backend-ci, frontend-ci]
@@ -166,9 +156,7 @@ jobs:
         id: meta_backend
         uses: docker/metadata-action@v5
         with:
-          images: |
-            ghcr.io/${{ github.repository }}/ope-backend
-            name=docker.io/${{ secrets.DOCKERHUB_USERNAME }}/ope-backend,enable=${{ github.ref_type == 'tag' }}
+          images: ghcr.io/${{ github.repository }}/ope-backend
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -177,7 +165,7 @@ jobs:
       - name: Check backend release tag
         if: github.ref_type == 'tag' && startsWith(steps.meta_backend.outputs.version, 'sha-')
         run: |
-          echo "::error::Expected a semantic version tag such as v1.0.0."
+          echo "::error::Expected a semantic version tag such as v1.1.0."
           exit 1
 
       - name: Authenticate to Docker Hub for releases
@@ -203,7 +191,7 @@ jobs:
         id: meta_frontend
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/tiers-undiknas/devops-group02-2026/ope-frontend
+          images: ghcr.io/${{ github.repository }}/ope-frontend
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
