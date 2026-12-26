@@ -1,4 +1,3 @@
-import database from '../infra/database.js';
 import orderService from './order.service.js';
 import { orderProcessingDurationHistogram } from '../telemetry/metrics.js';
 import logger from '../infra/logger.js';

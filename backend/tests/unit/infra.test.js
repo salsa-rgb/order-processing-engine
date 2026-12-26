@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import database from '../../src/infra/database.js';
 import redis from '../../src/infra/redis.js';
 import queue from '../../src/infra/queue.js';
