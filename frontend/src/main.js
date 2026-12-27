@@ -2,11 +2,13 @@ import renderNavbar from './components/navbar.js';
 import renderDashboard from './pages/dashboard.js';
 import renderOrders from './pages/orders.js';
 import renderDiagnostics from './pages/diagnostics.js';
+import renderFlashSale from './pages/flash-sale.js';
 
 const routes = {
   '#/': renderDashboard,
   '#/orders': renderOrders,
-  '#/diagnostics': renderDiagnostics
+  '#/diagnostics': renderDiagnostics,
+  '#/flash-sale': renderFlashSale
 };
 
 function router() {

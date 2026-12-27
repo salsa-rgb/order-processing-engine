@@ -7,7 +7,8 @@ export function renderNavbar(currentPath = '#/') {
   const links = [
     { href: '#/', label: 'Dashboard' },
     { href: '#/orders', label: 'Orders' },
-    { href: '#/diagnostics', label: 'Chaos & SRE' }
+    { href: '#/diagnostics', label: 'Chaos & SRE' },
+    { href: '#/flash-sale', label: 'Flash Sale' }
   ];
 
   container.innerHTML = `
