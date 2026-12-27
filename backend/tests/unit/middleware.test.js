@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { errorHandler, AppError } from '../../src/middleware/error-handler.js';
-import { requestIdMiddleware, httpLogger } from '../../src/middleware/request-id.js';
+import { requestIdMiddleware } from '../../src/middleware/request-id.js';
 
 describe('Middleware Layer (Unit Tests)', () => {
   describe('Error Handler (src/middleware/error-handler.js)', () => {

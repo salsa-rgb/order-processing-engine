@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import orderService, { calculateTotal, TAX_RATE } from '../../src/services/order.service.js';
+import orderService, { calculateTotal } from '../../src/services/order.service.js';
 import database from '../../src/infra/database.js';
 import queue from '../../src/infra/queue.js';
 import { createMockPool, createMockQueue } from '../helpers/mocks.js';

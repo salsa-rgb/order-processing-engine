@@ -15,12 +15,13 @@ describe('Navbar component', () => {
     vi.clearAllMocks();
   });
 
-  it('merender 3 link dan menandai link aktif', async () => {
+  it('merender 4 link termasuk Flash Sale dan menandai link aktif', async () => {
     api.getHealthReady.mockResolvedValue({ status: 'READY' });
     renderNavbar('#/orders');
     await flush();
     const links = document.querySelectorAll('.nav-link');
-    expect(links).toHaveLength(3);
+    expect(links).toHaveLength(4);
+    expect(document.querySelector('a[href="#/flash-sale"]')?.textContent.trim()).toBe('Flash Sale');
     expect(document.querySelector('.nav-link.active').getAttribute('href')).toBe('#/orders');
   });
 

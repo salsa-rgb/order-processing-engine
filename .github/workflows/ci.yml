@@ -1,7 +1,6 @@
 
 name: CI Quality Pipeline (Individual OPE)
 
-# Jalankan CI saat ada push atau pull request ke main
 on:
   push:
     branches: ["main"]
@@ -9,12 +8,69 @@ on:
   pull_request:
     branches: ["main"]
 
+permissions:
+  contents: read
+  security-events: write
+
 jobs:
   # ==========================================================
-  # JOB 1: BACKEND LINTING, UNIT TEST, & INTEGRATION TEST
+  # JOB 1: GITLEAKS SECRET DETECTION
+  # ==========================================================
+  gitleaks-scan:
+    name: Gitleaks Secret Detection
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # ==========================================================
+  # JOB 2: TRIVY SECURITY SCAN
+  # ==========================================================
+  trivy-scan:
+    name: Trivy Vulnerability and Misconfiguration Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Run Trivy Filesystem Scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          format: table
+          ignore-unfixed: true
+
+  # ==========================================================
+  # JOB 3: SEMGREP STATIC APPLICATION SECURITY TESTING
+  # ==========================================================
+  semgrep-scan:
+    name: Semgrep SAST Security Scan
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep:latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Run Semgrep Security Rules
+        run: semgrep scan --config p/security-audit --error .
+
+  # ==========================================================
+  # JOB 4: BACKEND LINTING, TESTING, AND COVERAGE
   # ==========================================================
   backend-ci:
-    name: Backend Lint, Vitest, & Coverage Gate
+    name: Backend Lint, Vitest, and Coverage Gate
     runs-on: ubuntu-latest
 
     defaults:
@@ -22,55 +78,44 @@ jobs:
         working-directory: ./backend
 
     steps:
-      - name: Checkout Repository Code
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 24 with npm Cache
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
           node-version: '24'
-          cache: 'npm'
+          cache: npm
           cache-dependency-path: backend/package-lock.json
 
-      - name: Install Backend Dependencies (Clean Install)
+      - name: Install Backend Dependencies
         run: npm ci
 
-      - name: Run ESLint Static Code Analysis
+      - name: Run Backend ESLint
         run: npx eslint src tests
 
-      - name: Execute Vitest Unit & Integration Tests with Coverage
+      - name: Run Backend Vitest with Coverage
         run: npx vitest run --coverage
 
-      - name: Enforce Code Coverage Quality Gate (Threshold >= 70%)
-        id: coverage-gate
+      - name: Enforce Backend Coverage >= 70%
         run: |
           node -e "
             const fs = require('fs');
             const summary = JSON.parse(fs.readFileSync('./coverage/coverage-summary.json', 'utf8'));
             const pct = summary.total.statements.pct;
-
-            console.log('========================================================');
-            console.log('Statement Code Coverage Aktual : ' + pct + '%');
-            console.log('Ambang Batas Minimal (Quality Gate): 70.0%');
-            console.log('========================================================');
-
-            if (process.env.GITHUB_OUTPUT) {
-              fs.appendFileSync(process.env.GITHUB_OUTPUT, 'coverage_pct=' + pct + '\n');
-            }
-
-            if (pct < 70.0) {
-              console.error('[QUALITY GATE FAILED] Coverage (' + pct + '%) di bawah ambang batas minimal 70.0%!');
+            console.log('Backend statement coverage:', pct + '%');
+            if (pct < 70) {
+              console.error('Coverage is below 70%');
               process.exit(1);
             }
-
-            console.log('[QUALITY GATE PASSED] Cakupan kode memenuhi standar minimal (>= 70.0%).');
+            console.log('Backend coverage gate passed');
           "
 
   # ==========================================================
-  # JOB 2: FRONTEND LINTING, VITEST API TEST, & BUILD
+  # JOB 5: FRONTEND LINTING, TESTING, AND BUILD
   # ==========================================================
   frontend-ci:
-    name: Frontend Test & Vite Production Build
+    name: Frontend Test and Production Build
     runs-on: ubuntu-latest
 
     defaults:
@@ -78,63 +123,62 @@ jobs:
         working-directory: ./frontend
 
     steps:
-      - name: Checkout Repository Code
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 24 with npm Cache
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
           node-version: '24'
-          cache: 'npm'
+          cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Install Frontend Dependencies (Clean Install)
+      - name: Install Frontend Dependencies
         run: npm ci
 
       - name: Run Frontend ESLint
         run: npx eslint src tests
 
-      - name: Execute Frontend Vitest Tests with Coverage
+      - name: Run Frontend Vitest with Coverage
         run: npx vitest run --coverage
 
-      - name: Enforce Frontend Coverage Quality Gate (Threshold >= 70%)
-        id: frontend-coverage-gate
+      - name: Enforce Frontend Coverage >= 70%
         run: |
           node -e "
             const fs = require('fs');
             const summary = JSON.parse(fs.readFileSync('./coverage/coverage-summary.json', 'utf8'));
             const pct = summary.total.statements.pct;
-
-            console.log('========================================================');
-            console.log('[FRONTEND] Statement Code Coverage Aktual : ' + pct + '%');
-            console.log('[FRONTEND] Ambang Batas Minimal (Quality Gate): 70.0%');
-            console.log('========================================================');
-
-            if (pct < 70.0) {
-              console.error('[QUALITY GATE FAILED] Frontend coverage (' + pct + '%) di bawah ambang batas minimal 70.0%!');
+            console.log('Frontend statement coverage:', pct + '%');
+            if (pct < 70) {
+              console.error('Coverage is below 70%');
               process.exit(1);
             }
-
-            console.log('[QUALITY GATE PASSED] Frontend coverage memenuhi standar minimal (>= 70.0%).');
+            console.log('Frontend coverage gate passed');
           "
 
-      - name: Build Frontend for Production
+      - name: Build Frontend
         run: npm run build
 
   # ==========================================================
-  # JOB 3: BUILD AND PUSH CONTAINER IMAGES
+  # JOB 6: BUILD AND PUSH CONTAINER IMAGES
   # ==========================================================
   build-and-push-registry:
-    name: Build and push container images
-    needs: [backend-ci, frontend-ci]
+    name: Build and Push Container Images
+    needs:
+      - gitleaks-scan
+      - trivy-scan
+      - semgrep-scan
+      - backend-ci
+      - frontend-ci
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+
     permissions:
       contents: read
       packages: write
 
     steps:
-      - name: Checkout repository
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
       - name: Authenticate to GitHub Container Registry
@@ -147,7 +191,7 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Generate backend image tags
+      - name: Generate Backend Image Metadata
         id: meta_backend
         uses: docker/metadata-action@v5
         with:
@@ -157,21 +201,7 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=sha
 
-      - name: Check backend release tag
-        if: github.ref_type == 'tag' && startsWith(steps.meta_backend.outputs.version, 'sha-')
-        run: |
-          echo "::error::Expected a semantic version tag such as v1.1.0."
-          exit 1
-
-      - name: Authenticate to Docker Hub for releases
-        if: github.ref_type == 'tag'
-        uses: docker/login-action@v3
-        with:
-          registry: docker.io
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Build and push backend image
+      - name: Build and Push Backend Image
         uses: docker/build-push-action@v6
         with:
           context: ./backend
@@ -182,7 +212,7 @@ jobs:
           cache-from: type=gha,scope=ope-backend
           cache-to: type=gha,scope=ope-backend,mode=max
 
-      - name: Generate frontend image metadata
+      - name: Generate Frontend Image Metadata
         id: meta_frontend
         uses: docker/metadata-action@v5
         with:
@@ -193,10 +223,11 @@ jobs:
             type=sha
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
 
-      - name: Build and push frontend image
+      - name: Build and Push Frontend Image
         uses: docker/build-push-action@v6
         with:
           context: ./frontend
+          platforms: linux/amd64
           push: true
           tags: ${{ steps.meta_frontend.outputs.tags }}
           labels: ${{ steps.meta_frontend.outputs.labels }}
